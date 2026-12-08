@@ -3,239 +3,313 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>借得到 · 把豆瓣书单变成一张「现在能借」的地图</title>
 <meta name="description" content="开源免费的个人工具：把豆瓣书单变成一张「现在能借」的地图，按 ISBN 查上海图书馆和全市分馆有没有、能不能借，按远近排好并标在地图上。装在自己电脑上，不用注册。">
-<meta name="theme-color" content="#f2f7fa">
+<meta name="theme-color" content="#09090b">
 <meta property="og:type" content="website">
 <meta property="og:title" content="借得到 · 豆瓣书单 → 上海图书馆在架地图">
 <meta property="og:description" content="开源免费。豆瓣书单变成一张「现在能借」的地图：按 ISBN 查上图与全市分馆的在架情况，按远近排好并标在地图上。装在自己电脑上，书单和配置只留在这台电脑上。">
-<meta property="og:image" content="https://raw.githubusercontent.com/Giant-Apple/shlib-finder/main/docs/feature/01-hero.jpg?v=0.3.2">
+<meta property="og:image" content="https://raw.githubusercontent.com/Giant-Apple/shlib-finder/main/docs/screen/holdings.jpg?v=0.3.2">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 <link rel="apple-touch-icon" href="icon-180.png">
+<title>借得到 · 把豆瓣书单变成一张「现在能借」的地图</title>
 <style>
   :root {
-    --bg: #f2f7fa;
-    --card: #ffffff;
-    --ink: #152a34;
-    --ink-2: #526974;
-    --ink-3: #7b8f9a;
-    --brand: #0a5c8a;
-    --brand-2: #0a7ab2;
-    --brand-soft: #e8f3f9;
-    --brand-line: #cfe3ef;
-    --line: #dee9ef;
-    --shadow: 0 34px 80px -34px rgba(16, 62, 86, .32), 0 2px 8px rgba(16, 62, 86, .05);
+    --bg: #09090b;
+    --panel: #101114;
+    --panel-2: #15171b;
+    --panel-3: #1b1d22;
+    --line: rgba(255, 255, 255, .08);
+    --line-2: rgba(255, 255, 255, .14);
+    --ink: #f4f6f8;
+    --ink-2: rgba(255, 255, 255, .56);
+    --ink-3: rgba(255, 255, 255, .38);
+    --accent: #7aa7ff;
+    --ok: #5fce93;
     --font: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
             "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", Roboto, sans-serif;
     --mono: "SFMono-Regular", ui-monospace, Consolas, "Liberation Mono", Menlo, monospace;
+    --wrap: min(1120px, calc(100% - 48px));
   }
 
   * { box-sizing: border-box; }
 
-  html { scroll-behavior: smooth; scroll-padding-top: 88px; }
+  html { scroll-behavior: smooth; scroll-padding-top: 96px; }
 
   body {
     margin: 0;
     font-family: var(--font);
     color: var(--ink);
     line-height: 1.65;
-    background:
-      radial-gradient(1100px 620px at 88% -8%, #e2f4ed 0%, rgba(226, 244, 237, 0) 62%),
-      radial-gradient(900px 520px at -8% 4%, #e6f0f9 0%, rgba(230, 240, 249, 0) 60%),
-      var(--bg);
+    background: var(--bg);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
-  a { color: var(--brand); }
+  a { color: var(--accent); }
 
-  img { display: block; max-width: 100%; height: auto; }
-
-  .wrap { width: min(1160px, calc(100% - 48px)); margin: 0 auto; }
+  .wrap { width: var(--wrap); margin: 0 auto; }
 
   .skip {
     position: absolute; left: -9999px; top: 0; z-index: 100;
-    background: var(--brand); color: #fff; padding: 10px 16px; border-radius: 0 0 10px 0;
+    background: #fff; color: #0b0b0d; padding: 10px 16px; border-radius: 0 0 10px 0;
   }
   .skip:focus { left: 0; }
 
-  :focus-visible { outline: 3px solid rgba(10, 122, 178, .45); outline-offset: 3px; border-radius: 6px; }
+  :focus-visible { outline: 3px solid rgba(122, 167, 255, .5); outline-offset: 3px; border-radius: 8px; }
 
   /* ---------------------------------------------------------------- 顶栏 */
 
-  .top {
-    position: sticky; top: 0; z-index: 20;
-    background: rgba(242, 247, 250, .82);
-    border-bottom: 1px solid rgba(222, 233, 239, .8);
-    backdrop-filter: saturate(1.4) blur(14px);
-    -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  .nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 30;
+    display: flex; justify-content: center; pointer-events: none;
+    transition: top .38s cubic-bezier(.22, .7, .3, 1);
   }
-  .top-in {
-    display: flex; align-items: center; gap: 28px;
-    height: 66px;
+  .nav-in {
+    pointer-events: auto;
+    width: 100%; box-sizing: border-box;
+    display: flex; align-items: center; gap: 14px;
+    height: 76px; padding: 0 32px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 0;
+    transition: width .38s cubic-bezier(.22, .7, .3, 1),
+                height .38s cubic-bezier(.22, .7, .3, 1),
+                padding .38s cubic-bezier(.22, .7, .3, 1),
+                background .38s ease, border-color .38s ease,
+                border-radius .38s cubic-bezier(.22, .7, .3, 1),
+                box-shadow .38s ease;
+  }
+  .nav.scrolled { top: 12px; }
+  .nav.scrolled .nav-in {
+    width: min(1040px, calc(100% - 48px));
+    height: 54px; padding: 0 10px 0 18px;
+    background: rgba(16, 17, 20, .72);
+    border-color: var(--line);
+    border-radius: 999px;
+    backdrop-filter: blur(18px) saturate(1.4);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .8);
   }
   .brand {
-    display: inline-flex; align-items: center; gap: 10px;
-    color: var(--ink); text-decoration: none; font-weight: 650;
-    letter-spacing: .01em; font-size: 16px; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 9px;
+    color: var(--ink); text-decoration: none; font-weight: 600; font-size: 15px;
+    white-space: nowrap;
   }
-  .brand img { width: 26px; height: auto; }
-  .top-acts { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+  .brand img { width: 24px; height: 24px; border-radius: 6px; }
+  .nav-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+
+  .icon-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 38px; height: 38px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(255, 255, 255, .04);
+    color: var(--ink); text-decoration: none;
+    transition: background .16s ease, border-color .16s ease;
+  }
+  .icon-btn:hover { background: rgba(255, 255, 255, .09); border-color: var(--line-2); }
+  .icon-btn svg { width: 18px; height: 18px; }
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    padding: 11px 18px; border-radius: 11px; border: 1px solid transparent;
-    font-family: inherit; font-size: 14.5px; font-weight: 600; line-height: 1.2;
+    height: 42px; padding: 0 18px; border-radius: 999px;
+    font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1;
     text-decoration: none; cursor: pointer; white-space: nowrap;
-    transition: background .16s ease, border-color .16s ease, transform .16s ease, box-shadow .16s ease;
+    border: 1px solid transparent;
+    transition: background .16s ease, border-color .16s ease, transform .16s ease;
   }
-  .btn svg { width: 17px; height: 17px; flex: none; }
-  .btn-primary {
-    background: var(--brand); color: #fff;
-    box-shadow: 0 10px 22px -12px rgba(10, 92, 138, .8);
+  .btn svg { width: 16px; height: 16px; flex: none; }
+  .btn-white { background: #fff; color: #0b0b0d; }
+  .btn-white:hover { background: #e9edf3; }
+  .btn-ghost {
+    background: rgba(255, 255, 255, .05); color: var(--ink);
+    border-color: var(--line-2);
   }
-  .btn-primary:hover { background: #084c72; transform: translateY(-1px); }
-  .btn-ghost { background: rgba(255, 255, 255, .75); color: var(--ink); border-color: var(--line); }
-  .btn-ghost:hover { border-color: var(--brand-line); color: var(--brand); background: #fff; }
-  .btn-icon { width: 40px; height: 40px; padding: 0; border-radius: 11px; }
-  .btn-icon svg { width: 19px; height: 19px; }
+  .btn-ghost:hover { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .24); }
+  .nav .btn { height: 38px; padding: 0 16px; font-size: 13.5px; }
 
   /* ---------------------------------------------------------------- 首屏 */
 
-  .hero { padding: 68px 0 36px; }
-  .hero-grid {
-    display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
-    gap: 56px; align-items: center;
+  .hero {
+    position: relative;
+    padding: 152px 0 24px;
+    background:
+      radial-gradient(820px 460px at 50% 10%, rgba(58, 110, 205, .35), transparent 68%),
+      radial-gradient(1400px 760px at 50% -22%, rgba(30, 62, 128, .55), transparent 64%),
+      linear-gradient(#070a11 0%, #09090b 58%);
   }
-  .eyebrow {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase;
-    color: var(--brand); background: var(--brand-soft);
-    border: 1px solid var(--brand-line); border-radius: 999px;
-    padding: 5px 12px; font-weight: 650;
+  .hero::after {
+    content: ""; position: absolute; inset: auto 0 0 0; height: 200px;
+    background: linear-gradient(rgba(9, 9, 11, 0), var(--bg));
+    pointer-events: none;
   }
-  .eyebrow svg { width: 14px; height: 14px; }
+  .hero-in {
+    position: relative; z-index: 1;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+  }
   h1 {
-    margin: 20px 0 16px;
-    font-size: clamp(31px, 4vw, 50px);
-    line-height: 1.2; letter-spacing: -.02em; font-weight: 750;
-  }
-  h1 .hl {
-    color: var(--brand); white-space: nowrap;
-    background: linear-gradient(transparent 62%, rgba(10, 122, 178, .16) 62%);
-    padding: 0 2px;
-  }
-  .lede { margin: 0 0 24px; color: var(--ink-2); font-size: 16.5px; max-width: 34em; }
-  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  .hero-notes {
-    margin: 16px 0 0; display: flex; flex-wrap: wrap; align-items: center;
-    font-size: 13px; color: var(--ink-3);
-  }
-  .hero-notes span { display: inline-flex; align-items: center; white-space: nowrap; }
-  .hero-notes span:not(:last-child)::after {
-    content: ""; width: 3px; height: 3px; margin: 0 10px;
-    border-radius: 50%; background: #b6c9d4;
-  }
-
-  .shot {
-    display: block; width: 100%; padding: 0; font: inherit;
-    border-radius: 22px; overflow: hidden; background: #fff;
-    border: 1px solid rgba(255, 255, 255, .9);
-    box-shadow: var(--shadow); cursor: zoom-in;
-  }
-  .shot:hover { border-color: var(--brand-line); }
-  .shot img { width: 100%; }
-
-  .zoom {
-    width: auto; max-width: 96vw; max-height: 92vh; padding: 0;
-    border: 0; border-radius: 12px; background: transparent;
-    overflow: visible; cursor: zoom-out;
-  }
-  /* 模态打开时滚轮不再滚动背后的页面：对话层自己截住，背景层也变成不滚的滚动容器 */
-  .zoom:modal { overscroll-behavior: contain; }
-  .zoom::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgba(8, 24, 33, .78); }
-  .zoom img {
-    display: block; width: auto; height: auto;
-    max-width: 96vw; max-height: 92vh;
-    border-radius: 12px; box-shadow: 0 30px 80px rgba(0, 0, 0, .4);
-  }
-
-  /* ---------------------------------------------------------------- 通用区块 */
-
-  section { scroll-margin-top: 88px; }
-  .band { padding: 58px 0; }
-  .sec-head { max-width: 640px; margin-bottom: 30px; }
-  .kicker {
-    font-size: 12.5px; letter-spacing: .1em; text-transform: uppercase;
-    color: var(--brand-2); font-weight: 700;
-  }
-  h2 {
-    margin: 8px 0 14px; font-size: clamp(26px, 3.1vw, 36px);
-    line-height: 1.25; letter-spacing: -.015em; font-weight: 720;
+    margin: 0;
+    font-size: clamp(38px, 5.2vw, 60px);
+    line-height: 1.18; letter-spacing: -.025em; font-weight: 600;
     text-wrap: balance;
   }
-  .sec-head p { margin: 0; color: var(--ink-2); font-size: 16px; }
+  h1 .l2 { display: block; }
+  .lede {
+    margin: 24px 0 0; max-width: 680px;
+    font-size: 16.5px; line-height: 1.7; color: var(--ink-2);
+  }
+  .nw { white-space: nowrap; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 32px; }
+  .cta-row .btn { height: 48px; padding: 0 24px; font-size: 15px; }
+  .cta-row .btn svg { width: 18px; height: 18px; }
 
-  /* ---------------------------------------------------------------- 上手 */
+  /* 首屏演示窗 */
+  .stage { position: relative; z-index: 1; margin-top: 56px; }
+  .stage .demo-window { margin-top: 0; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .dot.r { background: #ff5f57; } .dot.y { background: #febc2e; } .dot.g { background: #28c840; }
+  /* ---------------------------------------------------------------- 通用区块 */
 
-  .start-list { display: grid; gap: 14px; }
-  .end-row {
-    display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 34px;
-    align-items: center;
-    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
-    padding: 22px 26px;
+  .band { padding: 140px 0 0; }
+  .band-head { max-width: 720px; }
+  h2 {
+    margin: 0; font-size: clamp(28px, 3.2vw, 40px);
+    line-height: 1.28; letter-spacing: -.022em; font-weight: 600;
+    text-wrap: balance;
   }
-  .end-k { display: flex; align-items: center; gap: 8px; }
-  .end-k .ico { display: block; width: 18px; height: 18px; flex: none; }
-  .end-k .tag {
-    display: inline-block; font-size: 12px; font-weight: 650; color: var(--brand);
-    background: var(--brand-soft); border-radius: 999px; padding: 3px 10px;
+  .band-head p { margin: 14px 0 0; color: var(--ink-2); font-size: 16px; max-width: 640px; }
+
+  /* 可交互样例 */
+  .demo-window {
+    margin-top: 40px;
+    border: 1px solid var(--line-2);
+    border-radius: 16px;
+    overflow: hidden;
+    background: #0d0e11;
+    box-shadow:
+      0 48px 100px -46px rgba(0, 0, 0, .95),
+      0 0 110px -56px rgba(74, 122, 220, .5);
   }
-  .end-l h3 { margin: 10px 0 0; font-size: 18px; font-weight: 680; }
-  .end-note { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-3); }
-  .steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 12px; }
-  .steps li {
-    counter-increment: step; display: flex; gap: 12px;
-    color: var(--ink-2); font-size: 14.5px;
+  .demo-bar {
+    display: flex; align-items: center; gap: 8px;
+    height: 38px; padding: 0 14px;
+    background: #15161a;
+    border-bottom: 1px solid rgba(255, 255, 255, .06);
   }
+  .demo-title { margin-left: 6px; font-size: 12px; color: var(--ink-3); }
+  .demo-window iframe {
+    display: block; width: 100%; height: 640px;
+    border: 0; background: #f6f8fa;
+  }
+  .demo-hint {
+    margin: 14px 0 0; text-align: center;
+    font-size: 12.5px; color: var(--ink-3);
+  }
+
+  /* 真实界面截图 */
+  .shot-grid {
+    display: grid; grid-template-columns: 1.15fr 1fr;
+    gap: 16px; margin-top: 40px;
+  }
+  .shot-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .015));
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  .shot-card img {
+    display: block; width: 100%;
+    object-fit: cover; object-position: left top;
+    border-bottom: 1px solid var(--line);
+  }
+  .shot-card:nth-child(1) { grid-area: 1 / 1; }
+  .shot-card:nth-child(2) { grid-area: 2 / 1; }
+  .shot-card:nth-child(3) { grid-area: 1 / 2 / 3 / 3; }
+  .shot-card:nth-child(1) img,
+  .shot-card:nth-child(2) img { height: auto; aspect-ratio: 3 / 2; }
+  .shot-card:nth-child(3) img {
+    flex: 1 1 0; min-height: 0;
+    width: calc(100% - 24px); margin: 12px 12px 0;
+    object-position: top center;
+    border: 1px solid var(--line-2);
+    border-radius: 20px;
+  }
+  .shot-card h3 {
+    margin: 0; padding: 15px 18px 17px;
+    font-size: 15.5px; font-weight: 600; letter-spacing: -.01em;
+  }
+  /* ---------------------------------------------------------------- 快速开始 */
+
+  .start-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px; margin-top: 44px;
+  }
+  .start-card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .015));
+    border: 1px solid var(--line); border-radius: 18px;
+    padding: 24px; display: flex; flex-direction: column;
+  }
+  .os-line { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+  .os-line img { width: 18px; height: 18px; }
+  .tag {
+    font-size: 11px; font-weight: 500; color: var(--ink-2);
+    border: 1px solid var(--line-2); border-radius: 999px; padding: 2px 9px;
+  }
+  .start-card h3 { margin: 14px 0 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+  .start-card .note { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-3); }
+  .steps { list-style: none; counter-reset: s; margin: 18px 0 0; padding: 0; display: grid; gap: 10px; }
+  .steps li { counter-increment: s; display: flex; gap: 10px; font-size: 13.5px; color: var(--ink-2); line-height: 1.6; }
   .steps li::before {
-    content: counter(step);
-    flex: none; width: 22px; height: 22px; margin-top: 1px;
-    border-radius: 50%; background: var(--brand-soft); color: var(--brand);
-    font-size: 12px; font-weight: 700;
+    content: counter(s); flex: none;
+    width: 20px; height: 20px; margin-top: 2px; border-radius: 50%;
+    background: rgba(255, 255, 255, .07); color: var(--ink-2);
+    font-size: 11px; font-weight: 600;
     display: inline-flex; align-items: center; justify-content: center;
   }
-  .steps b { color: var(--ink); font-weight: 620; }
-  .steps.inline3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
-  pre {
-    margin: 4px 0 14px; padding: 18px 20px; overflow-x: auto;
-    background: #102a36; color: #dff0f6; border-radius: 14px;
-    font-family: var(--mono); font-size: 12.5px; line-height: 1.75;
-    white-space: pre; overflow-wrap: normal;
+  .steps b { color: var(--ink); font-weight: 600; }
+  .steps a { color: var(--ink); text-decoration-color: rgba(255, 255, 255, .3); text-underline-offset: 3px; }
+
+  .code {
+    position: relative; margin: 18px 0 0;
+    background: #0b0c0f; border: 1px solid rgba(255, 255, 255, .08);
+    border-radius: 12px; padding: 14px 14px;
+    padding-right: 62px;
+    font-family: var(--mono); font-size: 11px; line-height: 1.8;
+    color: rgba(255, 255, 255, .78);
+    white-space: pre-wrap; overflow-wrap: anywhere;
   }
-  .end-row pre { margin: 0; }
+  .code .p { color: rgba(255, 255, 255, .3); user-select: none; }
+  .copy {
+    position: absolute; top: 8px; right: 8px;
+    font: inherit; font-family: var(--font); font-size: 11px;
+    color: var(--ink-3); background: rgba(255, 255, 255, .06);
+    border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px;
+    cursor: pointer;
+  }
+  .copy:hover { color: var(--ink); background: rgba(255, 255, 255, .1); }
 
   /* ---------------------------------------------------------------- FAQ */
 
-  .faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 40px; align-items: start; }
   .faq details {
-    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-    padding: 0 22px; transition: border-color .16s ease;
+    background: rgba(255, 255, 255, .035);
+    border: 1px solid var(--line); border-radius: 14px;
+    padding: 0 20px;
+    transition: border-color .16s ease, background .16s ease;
   }
-  .faq details[open] { border-color: var(--brand-line); }
+  .faq details[open] { background: rgba(255, 255, 255, .05); border-color: var(--line-2); }
   .faq summary {
-    list-style: none; cursor: pointer; padding: 16px 0;
+    list-style: none; cursor: pointer; padding: 15px 0;
     display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    font-size: 15px; font-weight: 620; color: var(--ink);
+    font-size: 14.5px; font-weight: 500; color: var(--ink);
   }
   .faq summary::-webkit-details-marker { display: none; }
   .keep { white-space: nowrap; }
-  .faq summary svg { width: 18px; height: 18px; color: var(--ink-3); flex: none; transition: transform .18s ease; }
-  .faq details[open] summary svg { transform: rotate(180deg); color: var(--brand); }
-  .faq .a { padding: 0 0 16px; color: var(--ink-2); font-size: 14.5px; }
+  .faq summary svg { width: 17px; height: 17px; color: var(--ink-3); flex: none; transition: transform .18s ease; }
+  .faq details[open] summary svg { transform: rotate(180deg); color: var(--ink-2); }
+  .faq .a { padding: 0 0 16px; color: var(--ink-2); font-size: 13.5px; line-height: 1.75; }
   .faq .a p { margin: 0 0 10px; }
   .faq .a p:last-child { margin-bottom: 0; }
-  /* 展开/收起从 0 长到自然高度，不再瞬间跳高；不支持的浏览器照旧直接展开 */
+  .faq .a a { color: var(--ink); text-decoration-color: rgba(255, 255, 255, .35); text-underline-offset: 3px; }
   @supports (interpolate-size: allow-keywords) {
     .faq details { interpolate-size: allow-keywords; }
     .faq details::details-content {
@@ -249,74 +323,93 @@
     }
   }
 
+  /* ---------------------------------------------------------------- 结尾 */
+
+  .end {
+    position: relative; text-align: center; padding: 170px 0 150px;
+    background:
+      radial-gradient(700px 340px at 50% 108%, rgba(44, 84, 160, .32), transparent 70%);
+  }
+  .end h2 { font-size: clamp(30px, 3.6vw, 44px); }
+
   /* ---------------------------------------------------------------- 页脚 */
 
-  footer { border-top: 1px solid var(--line); padding: 36px 0 44px; margin-top: 12px; }
-  .foot-top { display: flex; flex-wrap: wrap; gap: 22px; align-items: center; justify-content: space-between; }
-  .foot-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; }
-  .foot-brand img { width: 22px; }
-  .foot-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 13.5px; }
+  footer {
+    border-top: 1px solid var(--line);
+    padding: 44px 0 48px;
+    text-align: center;
+  }
+  .foot-brand {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: 14.5px; font-weight: 600;
+  }
+  .foot-brand img { width: 22px; height: 22px; border-radius: 6px; }
+  .foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 20px 0 0; font-size: 13px; }
   .foot-links a { color: var(--ink-2); text-decoration: none; }
-  .foot-links a:hover { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
-  .foot-note { margin: 18px 0 0; max-width: 760px; color: var(--ink-3); font-size: 12.5px; line-height: 1.75; }
-  .foot-note strong { color: var(--ink-2); font-weight: 620; }
+  .foot-links a:hover { color: var(--ink); }
+  .foot-bottom { margin: 18px 0 0; color: rgba(255, 255, 255, .26); font-size: 11.5px; }
 
-  /* ---------------------------------------------------------------- 响应式 */
+  /* ---------------------------------------------------------------- 进场 */
 
-  @media (max-width: 1160px) {
-    .steps.inline3 { grid-template-columns: 1fr; gap: 12px; }
-  }
-
-  @media (max-width: 1080px) {
-    .end-row { grid-template-columns: 200px minmax(0, 1fr); gap: 24px; }
-  }
-
-  @media (max-width: 980px) {
-    .hero { padding-top: 50px; }
-    .hero-grid { grid-template-columns: 1fr; gap: 32px; }
-    .band { padding: 54px 0; }
-    .end-row { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 20px 22px; }
-    .steps.inline3 { grid-template-columns: 1fr; gap: 12px; }
-  }
-
-  @media (max-width: 720px) {
-    .wrap { width: min(1160px, calc(100% - 36px)); }
-    .top-in { height: 60px; gap: 14px; }
-    .brand { font-size: 15px; }
-    .brand img { width: 23px; }
-    .top .btn-icon { display: none; }
-    .top .btn-primary { padding: 9px 14px; font-size: 13.5px; }
-    h1 { font-size: clamp(30px, 8vw, 40px); }
-    h2 { font-size: clamp(23px, calc(3.1vw + 12px), 30px); }
-    .lede { font-size: 15.5px; }
-    .hero { padding: 40px 0 22px; }
-    .band { padding: 46px 0; }
-    pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-    .faq { grid-template-columns: 1fr; }
-    .foot-top { align-items: flex-start; }
-  }
+  .rv { opacity: 0; transform: translateY(14px); transition: opacity .55s ease, transform .55s ease; }
+  .rv.in { opacity: 1; transform: none; }
 
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
+    .rv { opacity: 1; transform: none; transition: none; }
     *, *::before, *::after { transition: none !important; }
+  }
+
+  /* ---------------------------------------------------------------- 响应式 */
+
+  @media (max-width: 1000px) {
+    .start-grid { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 760px) {
+    :root { --wrap: calc(100% - 36px); }
+    .nav-in { height: 60px; padding: 0 16px; gap: 10px; }
+    .nav.scrolled { top: 10px; }
+    .nav.scrolled .nav-in {
+      width: calc(100% - 24px); height: 50px; padding: 0 8px 0 14px;
+    }
+    .brand { font-size: 14px; }
+    .nav .btn { height: 34px; padding: 0 13px; font-size: 12.5px; }
+    .icon-btn { width: 34px; height: 34px; }
+    .hero { padding-top: 118px; }
+    h1 { font-size: clamp(32px, 9vw, 42px); }
+    .lede { font-size: 15px; margin-top: 18px; }
+    .lede br { display: none; }
+    .cta-row { margin-top: 26px; }
+    .cta-row .btn { height: 44px; padding: 0 20px; font-size: 14px; }
+    .stage { margin-top: 36px; }
+    .band { padding-top: 92px; }
+    .demo-window { margin-top: 28px; border-radius: 14px; }
+    .demo-window iframe { height: 560px; }
+    .shot-grid { grid-template-columns: 1fr; gap: 14px; margin-top: 28px; }
+    .shot-card:nth-child(1), .shot-card:nth-child(2) { grid-area: auto; }
+    .shot-card:nth-child(3) { display: none; }
+    .start-grid { margin-top: 32px; }
+    .faq { grid-template-columns: 1fr; margin-top: 30px; }
+    .end { padding: 120px 0 110px; }
   }
 </style>
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
 
-<header class="top">
-  <div class="wrap top-in">
+<header class="nav">
+  <div class="nav-in">
     <a class="brand" href="#top">
-      <img src="jdd-icon.png" alt="" width="26" height="26">
+      <img src="jdd-icon.png" alt="" width="24" height="24">
       借得到
     </a>
-    <div class="top-acts">
-      <a class="btn btn-ghost btn-icon" href="https://github.com/Giant-Apple/shlib-finder"
+    <div class="nav-acts">
+      <a class="icon-btn" href="https://github.com/Giant-Apple/shlib-finder"
          target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看源码" title="GitHub 源码">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
       </a>
-      <a class="btn btn-primary" href="https://giant-apple.github.io/shlib-finder/download/shlib-finder-latest.zip"
+      <a class="btn btn-white" href="https://giant-apple.github.io/shlib-finder/download/shlib-finder-latest.zip"
          target="_blank" rel="noopener noreferrer">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
         下载
@@ -330,100 +423,106 @@
 
   <!-- 首屏 -->
   <section class="hero">
-    <div class="wrap">
-      <div class="hero-grid">
-        <div>
-          <span class="eyebrow">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
-            开源免费 · 非官方项目
-          </span>
-          <h1>豆瓣书单里的书，<br>哪几本<span class="hl">现在能借</span>？</h1>
-          <p class="lede">
-            把豆瓣书单变成一张「现在能借」的地图。
-          </p>
-          <div class="cta-row">
-            <a class="btn btn-primary" href="https://giant-apple.github.io/shlib-finder/download/shlib-finder-latest.zip"
-               target="_blank" rel="noopener noreferrer">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-              下载 Windows 客户端
-            </a>
-            <a class="btn btn-ghost" href="https://github.com/Giant-Apple/shlib-finder"
-               target="_blank" rel="noopener noreferrer">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
-              源码与文档
-            </a>
-          </div>
-          <p class="hero-notes">
-            <span>解压即用</span>
-            <span>不用注册</span>
-            <span>书单只留本机</span>
-            <span>手机同 Wi-Fi 也能查</span>
-          </p>
-        </div>
-        <div>
-          <button class="shot" type="button" id="shotBtn" aria-label="放大查看界面截图" title="点开看大图">
-            <img src="feature/01-hero.jpg?v=0.3.2" width="1600" height="1030"
-                 fetchpriority="high" decoding="async"
-                 alt="借得到界面：左侧是书架，中间是某一本书在各馆的在架数量与距离，右侧是标出各馆位置的地图。">
-          </button>
-        </div>
+    <div class="wrap hero-in">
+      <h1>豆瓣书单里的书，<span class="l2">哪几本现在能借？</span></h1>
+      <p class="lede">
+        把豆瓣书单变成一张「现在能借」的地图：哪几家有、能借几本、离你多远，<span class="nw">一次看清。</span>
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-white" href="https://giant-apple.github.io/shlib-finder/download/shlib-finder-latest.zip"
+           target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          下载 Windows 客户端
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/Giant-Apple/shlib-finder"
+           target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+          源码与文档
+        </a>
       </div>
+    </div>
 
+    <div class="wrap stage">
+      <div class="demo-window">
+        <div class="demo-bar">
+          <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+          <span class="demo-title">借得到</span>
+        </div>
+        <iframe src="demo/index.html" title="借得到客户端演示：点书看馆藏、加入借书单"></iframe>
+      </div>
+      <p class="demo-hint">点一本书，看各馆在架；合适的就加入借书单。</p>
     </div>
   </section>
 
-  <!-- 上手 -->
-  <section class="band" id="start">
+  <!-- 功能 -->
+  <section class="band" id="feat">
     <div class="wrap">
-      <div class="sec-head">
-        <span class="kicker">快速开始</span>
-        <h2>三分钟，从下载到第一本书</h2>
-        <p>Windows 免安装；macOS / Linux 走源码；只想看馆藏的话，三个系统都能装插件。</p>
+      <div class="band-head rv">
+        <h2>从书单到借书，一屏看完</h2>
       </div>
 
-      <div class="start-list">
-        <div class="end-row">
-          <div class="end-l">
-            <span class="end-k">
-              <img class="ico" src="brand/windows.svg" alt="" width="18" height="18">
-              <span class="tag">Windows · 推荐</span>
-            </span>
-            <h3>免安装，解压就能用</h3>
+      <div class="shot-grid">
+        <article class="shot-card rv">
+          <img src="screen/shelf.jpg" alt="书架和豆瓣书单并排，选中一本就显示各馆馆藏" width="900" height="600" loading="lazy">
+          <h3>书架和豆瓣书单在同一栏</h3>
+        </article>
+        <article class="shot-card rv">
+          <img src="screen/holdings.jpg" alt="按距离排序的馆藏列表，右侧是地图" width="900" height="600" loading="lazy">
+          <h3>按距离排好的馆藏</h3>
+        </article>
+        <article class="shot-card rv">
+          <img src="screen/phone.jpg" alt="手机浏览器打开同一个地址" width="700" height="1400" loading="lazy">
+          <h3>手机打开同一个地址</h3>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 快速开始 -->
+  <section class="band" id="start">
+    <div class="wrap">
+      <div class="band-head rv">
+        <h2>三分钟，从下载到第一本书</h2>
+      </div>
+
+      <div class="start-grid">
+        <div class="start-card rv">
+          <div class="os-line">
+            <img src="brand/windows.svg" alt="" width="18" height="18">
+            <span class="tag">推荐</span>
           </div>
-          <ol class="steps inline3">
+          <h3>解压就能用</h3>
+          <p class="note">Windows 10 或更新版本</p>
+          <ol class="steps">
             <li><span>打开 <a href="https://giant-apple.github.io/shlib-finder/download/shlib-finder-latest.zip" target="_blank" rel="noopener noreferrer">下载链接</a>，保存最新 zip。</span></li>
             <li><span>解压，双击 <b>start-server.bat</b>。</span></li>
             <li><span>浏览器自动打开查询页面。</span></li>
           </ol>
         </div>
 
-        <div class="end-row">
-          <div class="end-l">
-            <span class="end-k">
-              <img class="ico" src="brand/apple.svg" alt="" width="18" height="18">
-              <img class="ico" src="brand/linux.svg" alt="" width="18" height="18">
-              <span class="tag">macOS / Linux · 源码</span>
-            </span>
-            <h3>一行命令跑起来</h3>
-            <p class="end-note">需要 Python 3.9 或更新</p>
+        <div class="start-card rv">
+          <div class="os-line">
+            <img src="brand/apple-light.svg" alt="" width="18" height="18">
+            <img src="brand/linux.svg" alt="" width="18" height="18">
+            <span class="tag">源码</span>
           </div>
-<pre><code>git clone https://github.com/Giant-Apple/shlib-finder.git
-cd shlib-finder
-./start-server.sh</code></pre>
+          <h3>一行命令跑起来</h3>
+          <p class="note">需要 Python 3.9 或更新</p>
+          <div class="code"><button class="copy" type="button" data-copy="git clone https://github.com/Giant-Apple/shlib-finder.git&#10;cd shlib-finder&#10;./start-server.sh">复制</button><span class="p">$</span> git clone https://github.com/Giant-Apple/shlib-finder.git
+<span class="p">$</span> cd shlib-finder
+<span class="p">$</span> ./start-server.sh</div>
         </div>
 
-        <div class="end-row">
-          <div class="end-l">
-            <span class="end-k">
-              <img class="ico" src="brand/edge.svg" alt="" width="18" height="18">
-              <span class="tag">浏览器 · Edge</span>
-            </span>
-            <h3>不用装程序</h3>
-            <p class="end-note">Windows / macOS / Linux 通用；没有书架和地图，借书单只在本机</p>
+        <div class="start-card rv">
+          <div class="os-line">
+            <img src="brand/edge.svg" alt="" width="18" height="18">
+            <span class="tag">浏览器</span>
           </div>
-          <ol class="steps inline3">
+          <h3>不用装程序</h3>
+          <p class="note">Windows / macOS / Linux 通用；没有书架和地图</p>
+          <ol class="steps">
             <li><span>打开 <a href="https://microsoftedge.microsoft.com/addons/detail/%E4%B8%8A%E5%9B%BE%E9%A6%86%E8%97%8F%E6%9F%A5%E8%AF%A2/kpdbanjmlkfdaebckkjojfbaheojmjok" target="_blank" rel="noopener noreferrer">Edge 加载项</a>，点「获取」。</span></li>
-            <li><span>工具栏点书本图标打开侧边栏。</span></li>
+            <li><span>工具栏点书本图标，打开侧边栏。</span></li>
             <li><span>豆瓣图书页看馆藏与可借。</span></li>
           </ol>
         </div>
@@ -431,11 +530,10 @@ cd shlib-finder
     </div>
   </section>
 
-  <!-- 常见问题 -->
+  <!-- FAQ -->
   <section class="band" id="faq">
     <div class="wrap">
-      <div class="sec-head">
-        <span class="kicker">常见问题</span>
+      <div class="band-head rv">
         <h2>你可能想先知道的几件事</h2>
       </div>
       <div class="faq">
@@ -511,41 +609,81 @@ cd shlib-finder
       </div>
     </div>
   </section>
+
+  <!-- 结尾 -->
+  <section class="end" id="end">
+    <div class="wrap rv">
+      <h2>解压，双击，开始找书</h2>
+      <div class="cta-row">
+        <a class="btn btn-white" href="https://giant-apple.github.io/shlib-finder/download/shlib-finder-latest.zip"
+           target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+          下载 Windows 客户端
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/Giant-Apple/shlib-finder"
+           target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+          查看源码
+        </a>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <div class="foot-top">
-      <span class="foot-brand"><img src="jdd-icon.png" alt="" width="22" height="22">借得到</span>
-      <nav class="foot-links" aria-label="页脚链接">
-        <a href="https://github.com/Giant-Apple/shlib-finder" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://giant-apple.github.io/shlib-finder/download/shlib-finder-latest.zip" target="_blank" rel="noopener noreferrer">下载</a>
-        <a href="https://github.com/Giant-Apple/shlib-finder/blob/main/README.md" target="_blank" rel="noopener noreferrer">使用说明</a>
-        <a href="https://github.com/Giant-Apple/shlib-finder/blob/main/THIRD-PARTY.md" target="_blank" rel="noopener noreferrer">第三方说明</a>
-        <a href="https://github.com/Giant-Apple/shlib-finder/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">许可</a>
-        <a href="https://github.com/Giant-Apple/shlib-finder/issues" target="_blank" rel="noopener noreferrer">问题反馈</a>
-      </nav>
-    </div>
-    <p class="foot-note">
-      <strong>开源免费</strong>的非官方项目，与上海图书馆、豆瓣无隶属或合作，仅供个人查询辅助。不登录、不统计，书单只留在本机。馆藏数据来自公开页面，名称和标识归各自所有者；截图书目为虚构。源码以 PolyForm Noncommercial 1.0.0 许可发布，个人和非商业用途免费。
-    </p>
+    <span class="foot-brand"><img src="jdd-icon.png" alt="" width="22" height="22">借得到</span>
+    <nav class="foot-links" aria-label="页脚链接">
+      <a href="https://github.com/Giant-Apple/shlib-finder" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://giant-apple.github.io/shlib-finder/download/shlib-finder-latest.zip" target="_blank" rel="noopener noreferrer">下载</a>
+      <a href="https://github.com/Giant-Apple/shlib-finder/blob/main/README.md" target="_blank" rel="noopener noreferrer">使用说明</a>
+      <a href="https://github.com/Giant-Apple/shlib-finder/blob/main/THIRD-PARTY.md" target="_blank" rel="noopener noreferrer">第三方说明</a>
+      <a href="https://github.com/Giant-Apple/shlib-finder/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">许可</a>
+      <a href="https://github.com/Giant-Apple/shlib-finder/issues" target="_blank" rel="noopener noreferrer">问题反馈</a>
+    </nav>
+    <p class="foot-bottom">开源 · PolyForm Noncommercial 1.0.0 · 非官方项目</p>
   </div>
 </footer>
 
-<dialog class="zoom" id="zoomShot" aria-label="界面截图大图">
-  <img src="feature/01-hero.jpg?v=0.3.2" width="1600" height="1030"
-       alt="借得到界面大图：左侧是书架，中间是各馆在架数量与距离，右侧是标出各馆位置的地图。">
-</dialog>
-
 <script>
   (function () {
-    var btn = document.getElementById('shotBtn');
-    var dlg = document.getElementById('zoomShot');
-    if (!btn || !dlg || !dlg.showModal) return;
-    btn.addEventListener('click', function () { dlg.showModal(); });
-    dlg.addEventListener('click', function () { dlg.close(); });
+    var items = document.querySelectorAll('.rv');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !('IntersectionObserver' in window)) {
+      items.forEach(function (el) { el.classList.add('in'); });
+    } else {
+      var ob = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) { en.target.classList.add('in'); ob.unobserve(en.target); }
+        });
+      }, { rootMargin: '0px 0px -8% 0px', threshold: .12 });
+      items.forEach(function (el) { ob.observe(el); });
+    }
+
+    document.querySelectorAll('.copy').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var text = btn.getAttribute('data-copy') || '';
+        var done = function () {
+          var old = btn.textContent;
+          btn.textContent = '已复制';
+          setTimeout(function () { btn.textContent = old; }, 1400);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done, done);
+        } else {
+          done();
+        }
+      });
+    });
+
+    // 顶部通栏 → 滚动后收成悬浮胶囊
+    var nav = document.querySelector('.nav');
+    var onScroll = function () {
+      nav.classList.toggle('scrolled', window.scrollY > 24);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
   })();
 </script>
-
 </body>
 </html>

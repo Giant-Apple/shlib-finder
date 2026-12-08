@@ -1,0 +1,50 @@
+/* 官网演示副本：只藏掉会走进死路的入口（设置、定位、地图、手动加书、明暗切换），
+   界面本身仍由 web/style.css 决定，一行没改。 */
+#settingsBtn,
+#geoBtn,
+#themeBtn,
+#shelfAdd,
+[aria-label="显示或隐藏地图"] {
+  display: none !important;
+}
+#loc {
+  pointer-events: none;
+  cursor: default;
+}
+/* 嵌进官网深色页后，系统滚动条会露白；压成细的深色条 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3c434d transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: #3c434d;
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+/* 窄窗口下书架会变成横向堆叠、书单在内部滚；演示里不留条 */
+#bookList {
+  scrollbar-width: none;
+}
+#bookList::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+/* 演示里没有豆瓣想读的设置流程，这一组连同「去设置」入口整个不画 */
+#bookList .shelf-sec:has([data-field="wish"]) {
+  display: none;
+}
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
