@@ -9,7 +9,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="借得到 · 豆瓣书单 → 上海图书馆在架地图">
 <meta property="og:description" content="开源免费。豆瓣书单变成一张「现在能借」的地图：按 ISBN 查上图与全市分馆的在架情况，按远近排好并标在地图上。装在自己电脑上，书单和配置只留在这台电脑上。">
-<meta property="og:image" content="https://raw.githubusercontent.com/Giant-Apple/shlib-finder/main/docs/feature/01-hero.jpg?v=0.3.1">
+<meta property="og:image" content="https://raw.githubusercontent.com/Giant-Apple/shlib-finder/main/docs/feature/01-hero.jpg?v=0.3.2">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
@@ -345,7 +345,7 @@
             <a class="btn btn-primary" href="https://giant-apple.github.io/shlib-finder/download/shlib-finder-latest.zip"
                target="_blank" rel="noopener noreferrer">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-              下载 Windows 版
+              下载 Windows 客户端
             </a>
             <a class="btn btn-ghost" href="https://github.com/Giant-Apple/shlib-finder"
                target="_blank" rel="noopener noreferrer">
@@ -362,7 +362,7 @@
         </div>
         <div>
           <button class="shot" type="button" id="shotBtn" aria-label="放大查看界面截图" title="点开看大图">
-            <img src="feature/01-hero.jpg?v=0.3.1" width="1600" height="1030"
+            <img src="feature/01-hero.jpg?v=0.3.2" width="1600" height="1030"
                  fetchpriority="high" decoding="async"
                  alt="借得到界面：左侧是书架，中间是某一本书在各馆的在架数量与距离，右侧是标出各馆位置的地图。">
           </button>
@@ -378,7 +378,7 @@
       <div class="sec-head">
         <span class="kicker">快速开始</span>
         <h2>三分钟，从下载到第一本书</h2>
-        <p>Windows 免安装；macOS / Linux 走源码；只想看馆藏的话，三个系统都能用浏览器插件。</p>
+        <p>Windows 免安装；macOS / Linux 走源码；只想看馆藏的话，三个系统都能装插件。</p>
       </div>
 
       <div class="start-list">
@@ -476,13 +476,19 @@ cd shlib-finder
           <summary>macOS / Linux 和手机能用吗？
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </summary>
-          <div class="a"><p>免安装版只有 Windows，macOS / Linux 用源码运行；不想装 Python 的话，三个系统都能装浏览器插件，在豆瓣图书页直接看馆藏；手机连同一个 Wi-Fi 打开网址就能查，不用装 App。</p></div>
+          <div class="a"><p>客户端里只有 Windows 有免安装包，macOS / Linux 用源码运行；不想装 Python 的话，三个系统都能装插件，在豆瓣图书页直接看馆藏；手机连同一个 Wi-Fi 打开网址就能查，不用装 App。</p></div>
+        </details>
+        <details>
+          <summary>插件和客户端怎么选？
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="a"><p>要书架、豆列、地图和骑行时间，用客户端（Windows 免安装，macOS / Linux 用源码）；只想在豆瓣图书页顺手查手头这一本，装插件就行，三个系统都能用，不用装 Python。两边数据各存各的，借书单也不互通，逐项对照见 <a href="https://github.com/Giant-Apple/shlib-finder#插件和客户端怎么选" target="_blank" rel="noopener noreferrer">README</a>。</p></div>
         </details>
         <details>
           <summary>馆名旁边的赞和数字是什么？
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </summary>
-          <div class="a"><p>是对这家馆的喜爱程度，和具体哪本书无关：数字是净额（赞 − 不喜欢），喜欢的人多了才出现。赞和<span class="keep">「不喜欢」</span>在浏览器插件里投，本地版只看数字。</p></div>
+          <div class="a"><p>是对这家馆的喜爱程度，和具体哪本书无关：数字是净额（赞 − 不喜欢），赞比「不喜欢」多才出现。赞和<span class="keep">「不喜欢」</span>在插件里投，客户端只看数字。</p></div>
         </details>
         <details>
           <summary>书单和地址会上传吗？
@@ -527,7 +533,7 @@ cd shlib-finder
 </footer>
 
 <dialog class="zoom" id="zoomShot" aria-label="界面截图大图">
-  <img src="feature/01-hero.jpg?v=0.3.1" width="1600" height="1030"
+  <img src="feature/01-hero.jpg?v=0.3.2" width="1600" height="1030"
        alt="借得到界面大图：左侧是书架，中间是各馆在架数量与距离，右侧是标出各馆位置的地图。">
 </dialog>
 

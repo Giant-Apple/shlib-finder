@@ -58,6 +58,12 @@
   </div>
 
   <div class="bacts">
+    <!-- 书架收起后不占任何常驻位置：这颗钮只在收起时出现，
+         桌面上浮到左上角（即书架原来的位置），单列时留在这排圆钮里 -->
+    <button class="rbtn icon-btn" id="asideOpen" title="展开书架" aria-label="展开书架"
+            aria-controls="aside" aria-expanded="false">
+      <i data-icon="library"></i>
+    </button>
     <!-- 定位：一个小圆点 + 地名，紧挨着定位钮。它读起来是「当前位置」，不是按钮 -->
     <div class="loc" id="loc" role="button" tabindex="0" title="点击更改位置">
       <span class="dot"></span>
@@ -97,12 +103,6 @@
     </div>
     <!-- 两组书单都由 renderBooks 画：上面「手动添加」，下面「豆瓣书单」 -->
     <div class="booklist" id="bookList"></div>
-    <!-- 收起后只剩这一条：竖排标题 + 展开箭头，点一下把书架叫回来 -->
-    <button class="aside-rail" id="asideRail" title="展开书架" aria-label="展开书架">
-      <i data-icon="chevron-right"></i>
-      <i class="rail-ico" data-icon="library"></i>
-      <span class="rail-txt">书架</span>
-    </button>
   </aside>
 
   <section class="result" id="result">
@@ -260,7 +260,7 @@
           <div class="ver" id="setVer">借得到 v—</div>
         </div>
         <div class="about-acts">
-          <!-- 反馈入口直接开 GitHub Issues：本地版没有账号体系，也不收集任何反馈数据 -->
+          <!-- 反馈入口直接开 GitHub Issues：客户端没有账号体系，也不收集任何反馈数据 -->
           <a class="about-fb" href="https://github.com/Giant-Apple/shlib-finder/issues"
              target="_blank" rel="noopener noreferrer"
              title="反馈问题或建议（GitHub Issues）">问题反馈</a>
@@ -298,7 +298,7 @@
     </div>
     <div class="ms-map" id="msMap"></div>
     <div class="ms-legend">
-      <i class="mdot ok"></i>有可借<i class="mdot no"></i>借不到<span id="msLegendMe"><i class="mdot me"></i>我的位置</span>
+      <span id="msLegendOk"><i class="mdot ok"></i>可借</span><span id="msLegendNo"><i class="mdot no"></i>不可借</span><span id="msLegendMe"><i class="mdot me"></i>我的位置</span>
     </div>
   </div>
 </div>

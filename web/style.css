@@ -8,6 +8,15 @@
   inherits: true;
   initial-value: 292px;
 }
+/* 结果纸的左沿单拎一个可过渡变量：展开时等于书架列宽（292px），收起后
+   有地图时滑到左沿 16（地图整窗铺满，纸不该把图劈成两半）、无地图时随列宽居中。
+   不直接让 left 去跟 --aside-w，是因为展开时 --aside-w 自己在变，left 的过渡会和它
+   互相追着改，容易抖 */
+@property --paper-l {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 292px;
+}
 /* 清透质感（轻玻璃拟态 + 柔性拟态）：
    - 面板一律半透明白 + backdrop 磨砂，柔和分层阴影，细白描边模拟玻璃厚度
    - 底层铺淡彩渐变环境光（body::before），玻璃有东西可透才显质感
@@ -646,9 +655,9 @@ main {
   --aside-w: 292px;
   /* 结果列表那块面板的宽度：面板自己读它，地图遮罩也读它（左边那道淡出要对齐面板右沿） */
   --list-w: clamp(360px, 40vw, 520px);
-  /* 收起/展开书单时列宽平滑收放（292 ↔ 36px）：注册过的 --aside-w 可过渡，
-     地图层 left、结果列左沿跟着一起动，不再是整页跳一下 */
-  transition: --aside-w .22s ease;
+  /* 收起/展开书单时列宽平滑收放（292 ↔ 0）：注册过的 --aside-w 可过渡，
+     结果列左沿跟着一起动；节奏和书架内容的进出同一条曲线 */
+  transition: --aside-w .24s cubic-bezier(.2, .7, .25, 1);
 }
 
 aside {
@@ -656,6 +665,9 @@ aside {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  /* 地图改成整窗铺满后，书架玻璃压在地图（z 0）之上，仍低于结果面板（z 2） */
+  position: relative;
+  z-index: 1;
 }
 /* 替头部让位：头部是 fixed 的，背景跟着一起铺到视口顶，内容仍从药丸下面开始。
    放在书单栏而不是 body，是因为这块留白属于侧栏自己的画廊，不是整页的边距。
@@ -1020,7 +1032,7 @@ section.result {
    右边整块露给地图（地图不吃鼠标的地方也归它）。没有收起这回事 */
 .result-inner.has-map {
   position: fixed;
-  left: var(--aside-w, 292px);
+  left: var(--paper-l, 292px);
   top: 0;
   bottom: 0;
   width: var(--list-w);
@@ -1633,19 +1645,15 @@ button.icon-btn.on:hover:not(:disabled) {
 /* 地图列：结果区右侧，跟着滚但吸在视口里（高度由 JS 按头部实际位置算）。
    默认给 340 起步、JS 量出视口余量后再顶到最大——比原来的 420 矮一截，
    它只是旁证，占太高会把卡片的视觉重心压下去 */
-/* 地图做**结果区的背景**：铺满整个结果面板（不含左边书单栏），卡片浮在上面。
-   fixed 让它像桌面壁纸一样不随内容滚动——结果区自己内滚，地图要是跟着滚，
-   滚两下就露出没瓦片的空白了。
-   `--aside-w` 由 .app 那层的布局给（书单 292 / 收起 44），换列宽只要改一处 */
+/* 地图做**整窗背景**：从窗口左沿铺到右沿、上沿铺到下沿，书架和结果面板
+   像玻璃一样浮在上面。fixed 让它像桌面壁纸一样不随内容滚动——结果区自己内滚，
+   地图要是跟着滚，滚两下就露出没瓦片的空白了。 */
 .map-bg {
-  /* 左边沿只到「列表面板右沿」再往回 24px：再往左整块都被面板挡死，
-     瓦片白下、标记也白放。--map-lead 那 24px 藏在面板底下，纯粹是接缝缓冲 */
-  --map-lead: 24px;
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
-  left: calc(var(--aside-w, 292px) + var(--list-w, 0px) - var(--map-lead));
+  left: 0;
   z-index: 0;
   pointer-events: none;        /* 只有地图本体接事件，见下 */
   /* 折叠/展开的交叉过渡：展开时以透明态插入，两帧后加 in 淡入；
@@ -1656,23 +1664,10 @@ button.icon-btn.on:hover:not(:disabled) {
 .map-bg:not(.in) { opacity: 0; }
 /* 淡出中：折叠点击后到重绘前的 220ms */
 .map-bg.leaving { opacity: 0; }
-/* 淡出遮罩 + 轻微压暗都作用在这一层，图例那颗小胶囊留在外面，不受影响 */
+/* 遮罩层留空：地图全覆盖后四边就是窗口边缘，没有面板要对接缝，不再淡出 */
 .map-veil {
   position: absolute;
   inset: 0;
-  /* 不压暗、不虚化：地图就是一整张清楚的图（正文那侧靠面板自己垫底） */
-  /* 四个边各淡一道。左沿那道从面板右沿前面一点开始淡出→淡入，正好接上那块列表面板，
-     否则面板边上一刀切下去会像贴图没贴好 */
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0, #000 calc(var(--map-lead) + 32px)),
-    linear-gradient(to left, transparent 0, #000 110px),
-    linear-gradient(to bottom, transparent 0, #000 76px, #000 calc(100% - 86px), transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, transparent 0, #000 calc(var(--map-lead) + 32px)),
-    linear-gradient(to left, transparent 0, #000 110px),
-    linear-gradient(to bottom, transparent 0, #000 76px, #000 calc(100% - 86px), transparent 100%);
-  mask-composite: intersect;
 }
 /* 地图本体接鼠标：空白处能拖能双击缩放；卡片在它上面，点卡片不会打到地图 */
 .map-bg .map-box { position: absolute; inset: 0; pointer-events: auto; cursor: grab; }
@@ -2022,7 +2017,7 @@ button.icon-btn.on:hover:not(:disabled) {
 /* 全部借出的一行降一档：馆名退成次要色，其余照旧（别整行变灰，不然读起来像失效） */
 .card.out .name { color: var(--ink-2); font-weight: 400; }
 
-/* 馆评分：馆名右侧的赞数（净额）。本地版只读，只画数字，不给 hover / 指针。
+/* 馆评分：馆名右侧的赞数（净额）。客户端只读，只画数字，不给 hover / 指针。
    18px 高、12.5px 图标、12px 数字，跟第三行的索书号小字同档，不压过馆名 */
 .vote { display: inline-flex; align-items: center; gap: 1px; flex: none; }
 .vote-btn {
@@ -2824,7 +2819,10 @@ html[data-theme="dark"] .dlg .dlg-box { background: rgba(24, 28, 34, .94); }
   /* 高度改成 auto 才能整页滚；背景铺在 html 上，内容不满一屏时底下不会露白 */
   html { height: auto; background: var(--bg); }
   body { height: auto; min-height: 100vh; min-height: 100dvh; padding-top: var(--hdr-h, 60px); }
-  main { grid-template-columns: 1fr; height: auto; --aside-w: 0px; }   /* 单列：地图背景不该再让出书单的宽度 */
+  /* 单列：地图背景不该再让出书单的宽度。
+     align-content:start 别漏：main 被拉到视口高时，stretch 会把多出来的高度
+     全塞给第一行（书架行），书架收起后底下仍留 ~22px 空行 */
+  main { grid-template-columns: 1fr; height: auto; --aside-w: 0px; align-content: start; }
   #aside { border-right: 0; border-bottom: 1px solid var(--line); max-height: 44vh; padding-top: 0; }
   section.result { height: auto; overflow: visible; padding-top: 0; }
   /* 单列时结果区撑满（40% 的留白是桌面的事），两侧各留 16 */
@@ -2944,18 +2942,27 @@ html[data-theme="dark"] .dlg .dlg-box { background: rgba(24, 28, 34, .94); }
 .borrow-empty h3 { margin: 8px 0 4px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .borrow-empty p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ink-3); }
 
-/* 按馆分组：组头是馆名 + 本数 + 拨号/导航 + 地址，组身是一张连续的清单卡片 */
-.borrow-group + .borrow-group { margin-top: 14px; }
+/* 按馆分组：每组一张卡，馆名条带压在卡头上 */
+.borrow-group {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel-2);
+  overflow: hidden;
+}
+.borrow-group + .borrow-group { margin-top: 10px; }
 .borrow-bh {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px 8px;
-  padding: 0 2px 6px;
+  gap: 3px 8px;
+  padding: 8px 12px;
+  background: var(--chip);
+  border-bottom: 1px solid var(--line);
 }
+.borrow-bicon { width: 13px; height: 13px; flex: none; color: var(--ink-2); }
 .borrow-bh-main {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   flex: 1 1 auto;
   min-width: 0;
@@ -2966,11 +2973,12 @@ html[data-theme="dark"] .dlg .dlg-box { background: rgba(24, 28, 34, .94); }
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
 }
 .borrow-bcount {
   flex: none;
+  margin-left: auto;
   font-size: 11px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
@@ -2997,19 +3005,14 @@ html[data-theme="dark"] .dlg .dlg-box { background: rgba(24, 28, 34, .94); }
   color: var(--ink-3);
 }
 
-.borrow-items {
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  background: var(--panel-2);
-  overflow: hidden;
-}
+.borrow-items { overflow: visible; }
 .borrow-item {
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 9px 12px;
 }
-.borrow-item + .borrow-item { border-top: 1px solid var(--line); }
+.borrow-item + .borrow-item { border-top: 1px dashed var(--line); }
 .borrow-it-main { flex: 1 1 auto; min-width: 0; }
 .borrow-title {
   overflow: hidden;
@@ -3219,43 +3222,124 @@ button.danger-ghost.armed:hover:not(:disabled) { background: var(--err); }
 
 /* ---------------------------------------------------------------- 书单折叠 */
 
-/* 收起：桌面留 36px 竖条（竖排标题 + 箭头），点一下叫回来；手机上收成 42px 横条。
-   36 = 图标 16 + 两侧各 10 的呼吸位：再窄图标贴边，再宽就白占结果区的宽度。
-   收起后书单里的一切（书列表、组标题动作）都不显示，只剩这条 rail 当入口 */
-.aside-rail { display: none; }
+/* 收起：书单整列完全让出——不留 36px 竖条（手机 42px 横条同样不留），
+   收起状态下没有任何常驻占位。展开入口是头部那颗「展开书架」圆钮（#asideOpen），
+   只在收起时出现：桌面浮在左上角（书架刚收起的位置），单列时落进顶部圆钮行。
 
-main.aside-min { --aside-w: 36px; }
-/* 收起后书单里的一切都不显示，只剩这条 rail 当入口 */
-main.aside-min .aside-head,
-main.aside-min .booklist { display: none; }
+   桌面动效是一段**单一的整块缩放**：书架（玻璃 + 内容）以展开钮中心
+   （36px, 32px）为原点往按钮里缩、收尾淡出；展开时从同一点长回来。
+   列宽不再参与动画——哪怕早关一帧，裁边就会在书架中间切出一道竖线，
+   读起来是「被擦掉」而不是「缩进去」。列宽只负责布局，分三种情况：
+   - 有地图：结果纸是 fixed 的，列宽不影响画面，收完（.3s）再一瞬间归零；
+     展开时直接给回 292——那时书架还只是按钮上的一个点，看不出来
+   - 无地图：结果纸在栅格里，列宽就是它滑向中间的轨道，晚 .12s 再收，
+     和书架缩走错开，面板的位移更像「让出来的空间被填上」 */
+main.aside-min { --aside-w: 0px; }
 
-main.aside-min .aside-rail {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink-3);
-  font-size: 12px;
-  cursor: pointer;
+@media (min-width: 861px) {
+  body.map-bg-on main { transition: --aside-w 0s; }
+  body.map-bg-on main.aside-min { transition: --aside-w 0s linear .3s; }
+  body:not(.map-bg-on) main.aside-min {
+    transition: --aside-w .2s cubic-bezier(.2, .7, .25, 1) .12s;
+  }
+  /* 无地图展开：列宽跟着减速放回，纸随列轨滑回车架右边——
+     不补这条的话展开瞬间列宽归位，纸会先跳到最后的位置再等书架长回来 */
+  body:not(.map-bg-on) main {
+    transition: --aside-w .22s cubic-bezier(.2, 0, 0, 1) .05s;
+  }
+  /* 有地图收起后结果纸回到左沿 16，**不居中**：居中会把整窗地图劈成左右两条，
+     而且标记全挤到右边一条缝里。无地图时纸在栅格里随列宽滑动、自然居中 */
+  body.map-bg-on main.aside-min #result .result-inner.has-map { --paper-l: 16px; }
 }
-main.aside-min .aside-rail:hover { background: var(--hover); color: var(--ink); }
-main.aside-min .aside-rail:focus-visible { outline: 2px solid var(--brand-line); outline-offset: -2px; }
-.rail-ico { display: inline-flex; }
-.rail-ico .ic { width: 16px; height: 16px; }
-.rail-txt { writing-mode: vertical-rl; letter-spacing: 2px; }
 
-/* 单列布局（≤860）下 grid 只有一列，rail 改成横向一条压在结果区上方 */
+/* 刷新置灰那条规则带 id，优先级高于 .result-inner.has-map 自己的过渡：
+   这里把左沿的过渡补回去，不然收起时纸是瞬移的。
+   两条方向各配一条曲线：展开减速摊开，收起略加速收拢，和书架同一条节奏 */
+#result .result-inner.has-map {
+  transition: --paper-l .3s cubic-bezier(.2, 0, 0, 1), opacity .2s ease;
+}
+@media (min-width: 861px) {
+  body.map-bg-on main.aside-min #result .result-inner.has-map {
+    transition: --paper-l .3s cubic-bezier(.4, 0, .2, 1), opacity .2s ease;
+  }
+}
+
+/* 书单元素留在栅格里、宽度归零地隐身：直接 display:none 会把它从栅格流里摘掉，
+   结果区被自动排进 0px 的第一列，整块内容被裁没（无地图时尤其明显） */
+#aside {
+  overflow: hidden;
+  transition: visibility 0s;
+}
+main.aside-min #aside {
+  visibility: hidden;
+  pointer-events: none;
+  /* 收完（.3s）再撤掉可达性：动画期间书架还看得见，正在往按钮里缩 */
+  transition: visibility 0s linear .3s;
+}
+@media (min-width: 861px) {
+  /* 收放时内容不跟着重排（书名会挤到换行）：固定原宽，列宽怎么变都不影响它 */
+  #aside > .aside-head, #aside > .booklist { min-width: 292px; }
+  /* 展开方向：从按钮那一点长回来，先快后慢（加速度递减），像纸被摊开 */
+  #aside {
+    transform-origin: 36px 32px;
+    transform: scale(1);
+    transition: transform .3s cubic-bezier(.2, 0, 0, 1), opacity .2s ease-out;
+  }
+  main.aside-min #aside {
+    transform: scale(.02);
+    opacity: 0;
+    /* 收起方向：先起势再收住（加速度递增）；透明度晚 60ms 才开始降，
+       书架缩到一半之前形还在，最后 100ms 才溶掉。
+       visibility 也在这里补回延迟：上面那条 main.aside-min #aside 的
+       transition 是整条简写，会被这条覆盖掉，漏了它书架在 0ms 就隐身 */
+    transition: transform .3s cubic-bezier(.4, 0, .2, 1), opacity .2s ease-in .06s,
+                visibility 0s linear .3s;
+  }
+}
+/* 单列时书架是上方一行：高度收到 0，下面的结果自然顶上来 */
 @media (max-width: 860px) {
-  main.aside-min { grid-template-columns: 1fr; }
-  main.aside-min #aside { height: 42px; max-height: 42px; border-right: 0; }
-  main.aside-min .aside-rail { flex-direction: row; gap: 6px; }
-  main.aside-min .rail-txt { writing-mode: horizontal-tb; letter-spacing: .5px; }
+  #aside {
+    transition: max-height .24s cubic-bezier(.2, .7, .25, 1), opacity .2s ease, visibility 0s;
+  }
+  main.aside-min #aside {
+    max-height: 0;
+    opacity: 0;
+    padding-top: 0;
+    /* 上下两条 1px 玻璃描边也一并收掉：留着的话收起后仍占 2px 行高 */
+    border-top-width: 0;
+    border-bottom-width: 0;
+    visibility: hidden;
+    transition: max-height .24s cubic-bezier(.2, .7, .25, 1), opacity .16s ease,
+                visibility 0s linear .24s;
+  }
+}
+
+/* 入口改到 #asideOpen 之后，旧的竖条按钮已从页面删掉 */
+
+#asideOpen { display: none; }
+/* 按钮在 header 里、不在 main 内，收起状态同时标在 body 上供它读。
+   延迟 .2s 才淡入：等书架大部分缩进去了，它再在原地长出来 */
+body.aside-min #asideOpen {
+  display: inline-flex;
+  animation: asideOpenIn .18s ease-out .2s backwards;
+}
+@keyframes asideOpenIn {
+  from { opacity: 0; transform: scale(.6); }
+}
+/* 点「展开」的那一下：按钮先缩小淡出（.12s），让从同一点放大的书架接管，
+   看起来是按钮自己化成了书架，而不是按钮「啪」地消失 */
+body.aside-opening #asideOpen {
+  display: inline-flex;
+  animation: none;
+  opacity: 0;
+  transform: scale(.7);
+  transition: opacity .12s ease, transform .12s ease;
+}
+/* 桌面：浮在左上角——正好是书架刚收起的位置，比塞进右侧圆钮排更好找；
+   单列时它留在 header 的圆钮行里当普通一颗 */
+@media (min-width: 861px) {
+  body.aside-min #asideOpen,
+  body.aside-opening #asideOpen { position: fixed; left: 16px; top: 12px; }
 }
 
 /* ---------------------------------------------------------------- 动效降级 */
@@ -3271,6 +3355,16 @@ main.aside-min .aside-rail:focus-visible { outline: 2px solid var(--brand-line);
   .empty-state,
   .note.bar { animation: none; }
   .map-bg { transition: none; }
+  /* 书单收放、内容进出、展开钮出现都一步到位 */
+  main, main.aside-min, #aside, main.aside-min #aside,
+  body.map-bg-on main, body.map-bg-on main.aside-min,
+  body:not(.map-bg-on) main,
+  #aside > .aside-head, #aside > .booklist,
+  main.aside-min #aside > .aside-head, main.aside-min #aside > .booklist { transition: none; }
+  /* 结果纸的左沿位移也一步到位（带 id / 有地图的几条普通选择器压不过它） */
+  #result .result-inner.has-map,
+  body.map-bg-on main.aside-min #result .result-inner.has-map { transition: none; }
+  body.aside-min #asideOpen { animation: none; }
   .seg-thumb { transition: none; }
   .select-menu { animation: none; }
   /* 占位条的呼吸也是装饰：位置照占，只是不再明暗（转圈 .spin 不在此列，它在报「还在等」） */

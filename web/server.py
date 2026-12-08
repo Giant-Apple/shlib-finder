@@ -1,5 +1,5 @@
 """
-借得到 · 本地网页版服务器
+借得到 · 本地服务
 
 它同时干四件事：
   1. 把 web/ 当静态站点提供（浏览器打开 http://127.0.0.1:8765）
@@ -2077,7 +2077,7 @@ def _borrow_stamp(v):
 def clean_borrow_items(items):
     """只留下能落到手机页面上的字段，顺便挡住异常大的请求。
 
-    借书单是纯个人清单，不需要信任客户端：标题和分馆缺一不可，索书号/库室
+    借书单是纯个人清单，不需要信任调用方：标题和分馆缺一不可，索书号/库室
     去重后各留 12 条，单条记录限长；超出的条目直接丢掉，不把整个文件写坏。
     """
     out = []
@@ -2610,7 +2610,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def body(self, json_only=False, limit=MAX_BODY):
         """读取请求体。json_only=True 时只接受 JSON，解析失败返回 None；
-        False 时 fallback 到表单解析（兼容旧客户端）。"""
+        False 时 fallback 到表单解析（兼容旧的调用方）。"""
         try:
             n = int(self.headers.get('Content-Length') or 0)
         except ValueError:

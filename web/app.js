@@ -122,7 +122,7 @@
     // 外链：跳到上图原始页面用（结果页标题旁那枚 ↗）
     'external-link': '<path d="M15 3h6v6" /> <path d="M10 14 21 3" /> ' +
       '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />',
-    // 馆评分的只读标记（本地版只画这一枚，可点的版本在扩展里）
+    // 馆评分的只读标记（客户端只画这一枚，可点的版本在插件里）
     'thumbs-up': '<path d="M7 10v12" /> <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 ' +
       '17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />',
     // 借书单：顶栏入口用书签，卡片加入用书签 + 加号（Lucide 原样路径）
@@ -634,6 +634,7 @@
     return '<div class="borrow-group">' +
       '<div class="borrow-bh">' +
       '<div class="borrow-bh-main">' +
+      icon('library', 'borrow-bicon') +
       '<span class="borrow-bname" title="' + esc(g.name) + '">' + esc(g.name) + '</span>' +
       '<span class="borrow-bcount">' + g.items.length + ' 本</span>' +
       '</div>' +
@@ -1334,7 +1335,8 @@
     var hit = readRatingsCache();
     if (hit) S.ratings = hit;
     var ctrl = new AbortController();
-    var timer = setTimeout(function () { ctrl.abort(); }, 5000);
+    // workers.dev 走代理常常要 6 秒以上，5 秒会稳定 abort，数字一直出不来
+    var timer = setTimeout(function () { ctrl.abort(); }, REQ_TIMEOUT);
     fetch(RATINGS_URL, { signal: ctrl.signal }).then(function (r) {
       clearTimeout(timer);
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -1360,7 +1362,7 @@
     if (next) next.scrollTop = top;
   }
 
-  // 本地版只读：只有数字，没有按钮。没有数字的馆什么都不画
+  // 客户端只读：只有数字，没有按钮。没有数字的馆什么都不画
   function voteHTML(p) {
     if (!S.ratings.ok || !p.rateable) return '';
     var n = Number((S.ratings.libs[p.id] || {}).n);
@@ -1634,10 +1636,11 @@
 
   // ---------------------------------------------------------------- 书单
 
-  // 收起/展开书单列。收起时只剩 CSS 里的 .aside-rail 竖条，那上面有个展开箭头
+  // 收起/展开书单列。收起时整列让出，不留常驻占位；展开入口是头部的 #asideOpen
   function setAside(min, persist) {
     S.asideMin = !!min;
     $('main').classList.toggle('aside-min', S.asideMin);
+    document.body.classList.toggle('aside-min', S.asideMin);
     var btn = $('asideToggle');
     if (btn) setBtnLabel(btn, S.asideMin ? '展开书架' : '收起书架', S.asideMin ? '展开' : '收起');
     if (persist !== false) lsSet('shlib.aside', S.asideMin ? '0' : '1');
@@ -1822,7 +1825,7 @@
       isbn + '</div>' + x + '</div>';
   }
 
-  // ---- 电子书有无入口（仅本地版，默认关闭）
+  // ---- 电子书有无入口（仅客户端，默认关闭）
   // 挂在结果页标题右侧那簇外链里：选中一本书才按 ISBN 查它有没有电子版，
   // 命中才画 zlib/anna 两枚图标，没有就空着——不占位、不暗示「查过没有」。
   function availOn() {
@@ -2759,9 +2762,11 @@
   function renderResultShell() {
     var book = findBook(S.activeId);
     if (!book) {
+      document.body.classList.remove('map-bg-on');
       $('result').innerHTML = '<div class="empty"><h2>先选一本书</h2><p>在书架里点一本，查看上图实时馆藏。</p></div>';
       return;
     }
+    document.body.classList.remove('map-bg-on');
     $('result').innerHTML = '<div class="result-inner">' + headHTML(book) +
       '<div class="loading-row"><span class="spin"></span> 正在查上图（逐册核对，约 2-6 秒）…</div></div>';
     paintVersions(book);
@@ -3055,6 +3060,10 @@
     // 无论走哪个分支，重绘一开始就撤掉「正在刷新」的置灰态：
     // 类加在 #result 上而不是会被 innerHTML 换掉的 .res-list 上，所以这里手动清
     $('result').classList.remove('refreshing');
+    // 地图层的存在同时标在 body 上：收放书单时列宽能不能提前关，看的就是它
+    // （有地图时结果纸是 fixed 的，列宽只负责裁剪书架，动画期间必须冻结）
+    var bodyMapOn = !!(canMap() && S.mapOn && window.innerWidth >= MAP_BG_MIN);
+    document.body.classList.toggle('map-bg-on', bodyMapOn);
     var book = findBook(S.activeId);
     if (!book) return renderResultShell();
     var r = S.results[S.activeId];
@@ -3408,12 +3417,12 @@
 
     // 地图是**背景层**（section.result 的第一个子元素，fixed 铺满结果面板），
     // 卡片列盖在它上面。hasMap 只用来给卡片加不透明度（玻璃透出地图会压花正文）
-    var hasMap = !!(canMap() && S.mapOn && window.innerWidth >= MAP_BG_MIN);
+    var hasMap = bodyMapOn;
     // 重绘会把 #mapBox 整块换掉：先销毁旧实例，否则 resize 回调会去 resize 一个
     // 已经脱离文档的地图，高德内部随即抛错。hasMap 为真时由 drawMap 重新建。
     if (!hasMap) dropMap();
     // 地图做背景；有地图时结果列常驻在左侧、盖在地图上面（.has-map 一组样式管这件事）
-    $('result').innerHTML = (hasMap ? mapHTML() : '') +
+    $('result').innerHTML = (hasMap ? mapHTML(visible) : '') +
       '<div class="result-inner' + (hasMap ? ' has-map' : '') + '">' +
       '<div class="res-cols">' +
       '<div class="res-list">' +
@@ -3600,19 +3609,24 @@
   // 地图不再是一张卡片，而是**结果区的背景**：整块铺满结果面板，卡片浮在它上面。
   // 外层 #mapWrap 交给 CSS 做 fixed 定位 + 边缘淡出遮罩，里面 .map-veil 只负责装高德容器
   // （遮罩和压暗只作用在 .map-veil 上，图例那颗小胶囊要保持清楚）。
-  function mapHTML() {
+  function mapHTML(places) {
     if (!S.mapOn || !canMap() || window.innerWidth < MAP_BG_MIN) return '';
+    // 图例只写图上真有的点：结果全都能借就不出现「不可借」，全都不能借就不出现「可借」。
+    // 灰点不能说「都借出」：只有馆内阅览本的馆也是灰的，那是「不可借」不是「借光了」
+    var hasOk = false, hasNo = false;
+    (places || []).forEach(function (p) {
+      if (p.lat == null || p.lng == null) return;
+      if (p.available) hasOk = true; else hasNo = true;
+    });
+    var legend = (hasOk ? '<i class="mdot ok"></i>可借' : '') +
+      (hasNo ? '<i class="mdot no"></i>不可借' : '') +
+      // 「我的位置」只在定位成功后才上图例：没定位时图上没有橙点，图例不该凭空写它
+      (S.spot ? '<i class="mdot me"></i>我的位置' : '');
     // aria-hidden 挂在装饰层（地图瓦片）上，不挂外层：外层现在装着实用的加减号按钮，
     // 整块藏起来的话读屏用户就按不到了
     return '<div class="map-bg" id="mapWrap">' +
       '<div class="map-veil" aria-hidden="true"><div class="map-box" id="mapBox"></div></div>' +
-      '<div class="map-legend">' +
-      // 图例要短且成对。灰点不能说「都借出」：只有馆内阅览本的馆也是灰的，
-      // 那是「借不到」不是「借光了」
-      '<i class="mdot ok"></i>有可借<i class="mdot no"></i>借不到' +
-      // 「我的位置」只在定位成功后才上图例：没定位时图上没有橙点，图例不该凭空写它
-      (S.spot ? '<i class="mdot me"></i>我的位置' : '') +
-      '</div>' +
+      (legend ? '<div class="map-legend">' + legend + '</div>' : '') +
       // 加减号：滚轮毕竟要对着地图才有用，键盘/触控板用户给两个明摆着的按钮
       '<div class="map-zoom">' +
       '<button type="button" class="zbtn" id="recenter" title="回到我的位置" ' +
@@ -3653,6 +3667,11 @@
     });
     if (!pts.length) return;
     sheetReturnFocus = document.activeElement;
+    var hasOk = false, hasNo = false;
+    pts.forEach(function (x) { if (x.p.available) hasOk = true; else hasNo = true; });
+    var okEl = $('msLegendOk'), noEl = $('msLegendNo');
+    if (okEl) okEl.hidden = !hasOk;
+    if (noEl) noEl.hidden = !hasNo;
     var me = $('msLegendMe');
     if (me) me.hidden = !S.spot;
     sheet.classList.add('show');
@@ -3912,6 +3931,7 @@
       else {
         MAP.on('moveend', saveView);
         MAP.on('zoomend', saveView);
+        MAP.on('dragstart', stopViewAnim);
       }
     }).catch(function (e) {
       var wrap = $('mapWrap');
@@ -3958,6 +3978,7 @@
     if (!MAP || !e.deltaY) return;
     e.preventDefault();
     e.stopPropagation();
+    stopViewAnim();
     // deltaMode：0 像素（触控板）、1 行、2 页。统一折成像素再算，否则一格滚轮在
     // 不同浏览器里从 0.6 级到 20 级都有可能
     var dy = e.deltaY * (e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? 100 : 1));
@@ -4015,6 +4036,7 @@
   // 先把滚轮那段逐帧推进掐掉，否则两边会抢 zoom，按完 + 号又被惯性拽回去
   function zoomStep(dz) {
     if (!MAP) return;
+    stopViewAnim();   // 用户自己缩放：把收放书架时的取景动画掐掉，别两处抢视野
     stopZoom();
     var z = Math.max(3, Math.min(19, Math.round(MAP.getZoom()) + dz));
     try { MAP.setZoom(z); } catch (e) {}
@@ -4026,13 +4048,15 @@
     S.mapView = { center: [c.lng, c.lat], zoom: MAP.getZoom() };
   }
 
-  // 取景：容器本身就等于「面板右边看得见的那半块」（见 style.css 的 .map-bg），
-  // 所以只要把这组点框满容器就行。高德自带的 setFitView 在这儿不生效（实测标记纹丝不动），
-  // 还是自己量：先落到 12 级量像素跨度，按比例反推级别，再把包围盒中心摆到容器正中。
+  // 取景：高德自带的 setFitView 在这儿不生效（实测标记纹丝不动），还是自己量：
+  // 先落到 12 级量像素跨度，按比例反推级别，再把包围盒中心摆到取景区正中。
   // 上下留 70：上面躲开浮着的药丸、下面躲开图例。
-  // 左右留白按容器宽度走（10%，40~84）：固定 84 在 900px 窗口里只剩 100px 可用，
-  // 视野会被拉远到整个长三角；这条比例正好让最西边的标记落在左沿淡出之外。
+  // 左右留白按取景区宽度走（10%，40~84）：固定 84 在 900px 窗口里只剩 100px 可用，
+  // 视野会被拉远到整个长三角。
   var FIT_PAD_Y = 70;
+  // 桌面书单的展开宽度。收起时结果纸滑到左沿 16（贴左不居中），取景区
+  // 跟着宽出 276px——refitForAside 会把标记重新铺进这块空间
+  var SHELF_W = 292;
 
   function fitPadX(w) {
     return Math.max(40, Math.min(84, Math.round(w * 0.1)));
@@ -4048,14 +4072,80 @@
     }
     MAP.on('moveend', saveView);
     MAP.on('zoomend', saveView);
+    MAP.on('dragstart', stopViewAnim);   // 用户自己拖图：取景动画让位，别两边抢
+  }
+
+  // 取景区左界（px）：按结果纸在**指定状态**下的左沿 + 内距 + 纸宽 + 16 算。
+  // 展开态 292+16+488+16=812；收起态纸贴左沿 16，取景区随之宽出 276px。
+  // 手机 / 单列没有常驻纸，整窗可用（0）
+  function paperPadL(paperL) {
+    var paper = document.querySelector('.result-inner.has-map .res-cols');
+    if (!paper || !window.matchMedia || !window.matchMedia('(min-width: 861px)').matches) return 0;
+    var r = paper.getBoundingClientRect();
+    if (!r || !r.width) return 0;
+    return Math.round(paperL + 16 + r.width + 16);
   }
 
   function fitToContainer(list) {
-    return fitMapTo(MAP, $('mapBox'), list, FIT_PAD_Y);
+    // 地图整窗铺满：左边那块被书架列 + 常驻结果纸压着，框进去就等于藏在面板底下。
+    // 首屏也认当前收放状态：收起时纸贴左沿 16，取景区按那块算
+    return fitMapTo(MAP, $('mapBox'), list, FIT_PAD_Y,
+      paperPadL(S.asideMin ? 16 : SHELF_W));
   }
 
-  // 同一套取景算法给桌面背景地图和手机全屏地图共用
-  function fitMapTo(map, box, list, padY) {
+  // 收放书架时地图跟着换取景区。相机不自己计时，而是**逐帧读结果纸的实际
+  // 左沿**（--paper-l 的插值）按同一个比例推视野：纸走到哪镜头跟到哪，
+  // 天然和纸共用一条曲线、同一个时钟，停帧/反转也不会错拍。
+  // 目标视野仍按结束态的取景区算（收起 536 / 展开 812）
+  var viewRaf = 0;
+  function stopViewAnim() {
+    if (viewRaf) { cancelAnimationFrame(viewRaf); viewRaf = 0; }
+  }
+  function paperLeft(paper) {
+    var v = parseFloat(getComputedStyle(paper).getPropertyValue('--paper-l'));
+    return isNaN(v) ? null : v;
+  }
+  function refitForAside(min) {
+    if (!MAP || !MAP_MARKERS || !MAP_MARKERS.length || !MAP.getCenter || !MAP.getZoom) return;
+    var box = $('mapBox');
+    if (!box || !MAP.lngLatToContainer || !MAP.setZoomAndCenter) return;
+    var padL = paperPadL(min ? 16 : SHELF_W);
+    if (!padL) return;
+    var paper = document.querySelector('.result-inner.has-map');
+    if (!paper) return;
+    var L0 = paperLeft(paper);
+    var L1 = min ? 16 : SHELF_W;
+    if (L0 == null) L0 = L1;
+    stopViewAnim();
+    var c0 = MAP.getCenter(), z0 = MAP.getZoom();
+    var ok = false;
+    try { ok = fitMapTo(MAP, box, MAP_MARKERS.slice(), FIT_PAD_Y, padL); } catch (e) { ok = false; }
+    if (!ok) return;
+    var c1 = MAP.getCenter(), z1 = MAP.getZoom();
+    // 减弱动态效果 / 纸本来就不动：取景一步到位（fitMapTo 已落在目标上）
+    if (Math.abs(L1 - L0) < .5 ||
+        (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      saveView(); return;
+    }
+    try { MAP.setZoomAndCenter(z0, c0, true); } catch (e) {}
+    var lng0 = c0.getLng(), lat0 = c0.getLat(), lng1 = c1.getLng(), lat1 = c1.getLat();
+    function frame() {
+      var L = paperLeft(paper);
+      if (L == null) L = L1;
+      var e = Math.max(0, Math.min(1, (L0 - L) / (L0 - L1)));
+      try {
+        MAP.setZoomAndCenter(z0 + (z1 - z0) * e,
+          [lng0 + (lng1 - lng0) * e, lat0 + (lat1 - lat0) * e], true);
+      } catch (err) {}
+      if (Math.abs(L - L1) > .5) viewRaf = requestAnimationFrame(frame);
+      else { viewRaf = 0; saveView(); }
+    }
+    viewRaf = requestAnimationFrame(frame);
+  }
+
+  // 同一套取景算法给桌面背景地图和手机全屏地图共用。
+  // padL：取景区左侧被面板占掉的像素（桌面书架 + 结果纸），手机传 0
+  function fitMapTo(map, box, list, padY, padL) {
     var AMap = window.AMap;
     if (!box || !map || !AMap || !AMap.LngLat) return false;
     if (!map.lngLatToContainer || !map.setZoomAndCenter) return false;
@@ -4065,7 +4155,9 @@
 
     var W = box.clientWidth, H = box.clientHeight;
     if (!W || !H) return false;
-    var vw = Math.max(120, W - fitPadX(W) * 2);
+    padL = Math.max(0, Math.min(padL || 0, W - 200));
+    var freeW = W - padL;
+    var vw = Math.max(120, freeW - fitPadX(freeW) * 2);
     var vh = Math.max(160, H - padY * 2);
 
     var lngs = pts.map(function (p) { return p.lng; });
@@ -4074,15 +4166,23 @@
     var minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
     var c = new AMap.LngLat((minLng + maxLng) / 2, (minLat + maxLat) / 2);
 
-    // 墨卡托每一级正好差一倍：在 12 级量跨度，按比例取 log2，向下取整保证装得下
-    map.setZoomAndCenter(12, c);
+    // 墨卡托每一级正好差一倍：在 12 级量跨度，按比例取 log2，向下取整保证装得下。
+    // 三步都带 immediately=true：AMap 默认是平滑过渡，异步落地，下一步量出来的
+    // 还是旧视野 —— 取景会变成相对上一次结果累加，越收越偏
+    map.setZoomAndCenter(12, c, true);
     var p1 = map.lngLatToContainer(new AMap.LngLat(minLng, maxLat));
     var p2 = map.lngLatToContainer(new AMap.LngLat(maxLng, minLat));
     var spanX = Math.abs(pxOf(p2, 'x') - pxOf(p1, 'x')) || 1;
     var spanY = Math.abs(pxOf(p2, 'y') - pxOf(p1, 'y')) || 1;
     var z = 12 + Math.log(Math.min(vw / spanX, vh / spanY)) / Math.LN2;
     z = Math.max(3, Math.min(14, Math.floor(z)));   // 14 = 上限，别放大到街角
-    map.setZoomAndCenter(z, c);
+    map.setZoomAndCenter(z, c, true);
+    // 上一步把包围盒中心摆在窗口正中；左边要让出面板，把取景区中心那个点
+    // 重新设成地图中心，包围盒就整体右移 padL/2，正好落在面板右侧那块正中
+    if (padL && map.containerToLngLat && AMap.Pixel) {
+      var q = map.containerToLngLat(new AMap.Pixel(freeW / 2, H / 2));
+      if (q) map.setCenter(q, true);
+    }
     return true;
   }
 
@@ -5226,9 +5326,21 @@
       var pv = e.target.closest ? e.target.closest('[data-act="pick-ver"]') : null;
       if (pv && $('result').contains(pv)) pickVersion(pv);
     });
-    // 书单收起 / 展开：head 里那个箭头收起，收起后剩下的竖 rail 点一下回来
-    $('asideToggle').addEventListener('click', function () { setAside(true); });
-    $('asideRail').addEventListener('click', function () { setAside(false); });
+    // 书单收起 / 展开：head 里那个箭头收起，收起后整列让出、不留常驻占位，
+    // 头部那颗「展开书架」（#asideOpen，桌面浮在左上角）再叫回来
+    $('asideToggle').addEventListener('click', function () {
+      setAside(true);
+      refitForAside(true);   // 纸滑向左沿，取景区跟着宽出来
+      $('asideOpen').focus({ preventScroll: true });
+    });
+    $('asideOpen').addEventListener('click', function () {
+      // 展开钮先缩掉，让从同一点放大的书架接管；收起类撤掉后它本来会瞬间消失
+      document.body.classList.add('aside-opening');
+      setTimeout(function () { document.body.classList.remove('aside-opening'); }, 220);
+      setAside(false);
+      refitForAside(false);
+      $('asideToggle').focus({ preventScroll: true });
+    });
     // 位置名称本身就是「更改位置」的入口（原来那个铅笔按钮已去掉）
     $('loc').addEventListener('click', openAddr);
     $('loc').addEventListener('keydown', function (e) {
